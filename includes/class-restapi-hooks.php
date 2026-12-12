@@ -364,6 +364,16 @@ class GMML_RestApiHooks {
         $active_seo_plugins = GMML_Helpers::__getActiveSeoPlugin();
         $supported_seo_plugins = GMML_Helpers::__getSupportedSeoPlugins();
         $total_active_plugins = count($active_seo_plugins);
+		$custom_post_types = array();
+		foreach ( GMML_Helpers::__get_all_post_public_post_types() as $post_type ) {
+			$post_type_object = get_post_type_object( $post_type );
+			$custom_post_types[] = array(
+				'slug'  => sanitize_key( $post_type ),
+				'label' => $post_type_object && isset( $post_type_object->labels->name )
+					? sanitize_text_field( $post_type_object->labels->name )
+					: sanitize_text_field( $post_type ),
+			);
+		}
 
         $supported_plugin_passed = true;
         $only_one_seo_plugin_active = true;
@@ -389,6 +399,7 @@ class GMML_RestApiHooks {
 			'errors' => is_array($errors) ? array_unique($errors) : false,
 			'resfresh_status' => $gmml_refresh_status,
 			'gumamela_ver' => '1.0.0',
+			'custom_post_types' => $custom_post_types,
 	    ) );
 	}
 
