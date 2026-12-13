@@ -142,9 +142,21 @@ class GMML_RestApiHooks {
 			return ;
 		}
 
-	    $post_types = ['page', 'post']; 
+	    $post_types = array_values(
+			array_unique(
+				array_merge(
+					array( 'page', 'post' ),
+					GMML_Helpers::__get_all_post_public_post_types()
+				)
+			)
+		);
 
 	    foreach ($post_types as $type) {
+			$post_type_object = get_post_type_object( $type );
+			if ( ! $post_type_object || empty( $post_type_object->show_in_rest ) ) {
+				continue;
+			}
+
 	        register_rest_field($type, 'rankmath_data', [
 	            'get_callback' => function ($post_arr, $field_name, $request) {
 	                // $app_header = $request->get_header('x-custom-app-origin');                
@@ -367,11 +379,18 @@ class GMML_RestApiHooks {
 		$custom_post_types = array();
 		foreach ( GMML_Helpers::__get_all_post_public_post_types() as $post_type ) {
 			$post_type_object = get_post_type_object( $post_type );
+			if ( ! $post_type_object || empty( $post_type_object->show_in_rest ) ) {
+				continue;
+			}
+
 			$custom_post_types[] = array(
-				'slug'  => sanitize_key( $post_type ),
-				'label' => $post_type_object && isset( $post_type_object->labels->name )
+				'slug'      => sanitize_key( $post_type ),
+				'label'     => isset( $post_type_object->labels->name )
 					? sanitize_text_field( $post_type_object->labels->name )
 					: sanitize_text_field( $post_type ),
+				'rest_base' => ! empty( $post_type_object->rest_base )
+					? sanitize_key( $post_type_object->rest_base )
+					: sanitize_key( $post_type ),
 			);
 		}
 

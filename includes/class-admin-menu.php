@@ -19,6 +19,7 @@ class GMML_Admin_Menu {
         $active_seo_plugins = GMML_Helpers::__getActiveSeoPlugin();
         $supported_seo_plugins = GMML_Helpers::__getSupportedSeoPlugins();
         $total_active_plugins = count($active_seo_plugins);
+        $search_engines_discouraged = '0' === (string) get_option( 'blog_public', 1 );
 
         echo '<div class="wrap">';
         echo '<h1>' . esc_html__('Gumamela', 'gumamela') . '</h1>';
@@ -47,7 +48,7 @@ class GMML_Admin_Menu {
 
         if ($supported_plugin_passed && $only_one_seo_plugin_active) { ?>
             <div><p><?php echo esc_html__('Gumamela configuration is complete.', 'gumamela') ?> 🎉</p></div>
-            <h2>&#9989; <?php echo esc_html__('SEO Plugin:', 'gumamela') . ' ' . esc_html(implode(', ', $active_seo_plugins)); ?></h2>
+            <h2>&#9989; <?php echo esc_html__('SEO Plugin Used:', 'gumamela') . ' ' . esc_html(implode(', ', $active_seo_plugins)); ?></h2>
             <?php
 
             if (get_option('gmml_refresh_status') === 'in-progress') {
@@ -64,6 +65,99 @@ class GMML_Admin_Menu {
             <li><?php echo ($only_one_seo_plugin_active ? '&#9989;' : '&#10060') . esc_html__('Only One SEO Plugin Active', 'gumamela') ?></li>
         </ul>
         <?php
+        }
+
+        $visibility_notice_class = $search_engines_discouraged ? 'notice-warning' : 'notice-success';
+        $visibility_status = $search_engines_discouraged
+            ? __( 'Enabled - WordPress asks search engines not to index this site.', 'gumamela' )
+            : __( 'Disabled - WordPress is not discouraging search engines.', 'gumamela' );
+        echo '<div class="notice ' . esc_attr( $visibility_notice_class ) . ' inline"><p><strong>'
+            . esc_html__( 'Discourage search engines', 'gumamela' ) . ':</strong> '
+            . esc_html( $visibility_status ) . '</p></div>';
+
+        if ( 1 === $total_active_plugins ) {
+            $seo_plugin_used = reset( $active_seo_plugins );
+            $post_type_objects = get_post_types( array( 'public' => true ), 'objects' );
+            $summary_post_types = array();
+
+            foreach ( array( 'post', 'page' ) as $post_type ) {
+                if ( isset( $post_type_objects[ $post_type ] ) ) {
+                    $summary_post_types[] = $post_type_objects[ $post_type ];
+                }
+            }
+
+            $custom_post_type_objects = array();
+            foreach ( $post_type_objects as $post_type_object ) {
+                if (
+                    empty( $post_type_object->_builtin )
+                    && ! in_array( $post_type_object->name, array( 'post', 'page' ), true )
+                ) {
+                    $custom_post_type_objects[] = $post_type_object;
+                }
+            }
+
+            usort(
+                $custom_post_type_objects,
+                function ( $left, $right ) {
+                    return strcasecmp( $left->labels->name, $right->labels->name );
+                }
+            );
+            $summary_post_types = array_merge( $summary_post_types, $custom_post_type_objects );
+            $count_error = false;
+            $discourage_search_engines = '0' === (string) get_option( 'blog_public', 1 );
+            ?>
+            <h2><?php echo esc_html__( 'Default SEO Settings by Post Type', 'gumamela' ); ?></h2>
+            <p><?php echo esc_html__( 'SEO counts include published items and account for item-level settings, post-type defaults, and global settings.', 'gumamela' ); ?></p>
+            <table class="widefat striped">
+                <thead>
+                    <tr>
+                        <th scope="col"><?php echo esc_html__( 'Post Type', 'gumamela' ); ?></th>
+                        <th scope="col"><?php echo esc_html__( 'Index / No Index', 'gumamela' ); ?></th>
+                        <th scope="col"><?php echo esc_html__( 'Default SEO Title', 'gumamela' ); ?></th>
+                        <th scope="col"><?php echo esc_html__( 'Default Meta Description', 'gumamela' ); ?></th>
+                        <th scope="col"><?php echo esc_html__( 'Missing SEO Title', 'gumamela' ); ?></th>
+                        <th scope="col"><?php echo esc_html__( 'Missing Meta Description', 'gumamela' ); ?></th>
+                        <th scope="col"><?php echo esc_html__( 'Noindexed', 'gumamela' ); ?></th>
+                        <th scope="col"><?php echo esc_html__( 'Indexed', 'gumamela' ); ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ( $summary_post_types as $post_type_object ) : ?>
+                        <?php $summary = $this->get_post_type_seo_summary( $post_type_object->name, $seo_plugin_used ); ?>
+                        <?php $missing_counts = $this->get_post_type_missing_seo_counts( $post_type_object->name, $seo_plugin_used ); ?>
+                        <?php
+                        $index_counts = $this->get_post_type_index_counts(
+                            $post_type_object->name,
+                            $seo_plugin_used,
+                            $summary['noindex'] && ! $discourage_search_engines,
+                            $discourage_search_engines
+                        );
+                        ?>
+                        <?php if ( is_wp_error( $missing_counts ) ) : ?>
+                            <?php $count_error = true; ?>
+                        <?php endif; ?>
+                        <?php if ( is_wp_error( $index_counts ) ) : ?>
+                            <?php $count_error = true; ?>
+                        <?php endif; ?>
+                        <tr>
+                            <th scope="row"><?php echo esc_html( $post_type_object->labels->name ); ?></th>
+                            <td><?php echo esc_html( $summary['noindex'] ? __( 'No Index', 'gumamela' ) : __( 'Index', 'gumamela' ) ); ?></td>
+                            <td><?php echo esc_html( '' !== $summary['title'] ? $summary['title'] : __( 'Not set', 'gumamela' ) ); ?></td>
+                            <td><?php echo esc_html( '' !== $summary['description'] ? $summary['description'] : __( 'Not set', 'gumamela' ) ); ?></td>
+                            <td><?php echo is_wp_error( $missing_counts ) ? esc_html__( 'Unavailable', 'gumamela' ) : esc_html( number_format_i18n( $missing_counts['missing_title'] ) ); ?></td>
+                            <td><?php echo is_wp_error( $missing_counts ) ? esc_html__( 'Unavailable', 'gumamela' ) : esc_html( number_format_i18n( $missing_counts['missing_description'] ) ); ?></td>
+                            <td><?php echo is_wp_error( $index_counts ) ? esc_html__( 'Unavailable', 'gumamela' ) : esc_html( number_format_i18n( $index_counts['noindexed'] ) ); ?></td>
+                            <td><?php echo is_wp_error( $index_counts ) ? esc_html__( 'Unavailable', 'gumamela' ) : esc_html( number_format_i18n( $index_counts['indexed'] ) ); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+            <?php if ( ! empty( $count_error ) ) : ?>
+                <div class="notice notice-error inline">
+                    <p><?php echo esc_html__( 'Some SEO counts could not be calculated. Check the WordPress error log for details.', 'gumamela' ); ?></p>
+                </div>
+            <?php endif; ?>
+            <?php
         }
 
         echo '</div>';
@@ -127,6 +221,245 @@ class GMML_Admin_Menu {
         // }
 
         return $plugin_status;
+    }
+
+    private function get_post_type_seo_summary( $post_type, $seo_plugin ) {
+        $summary = array(
+            'noindex'     => false,
+            'title'       => '',
+            'description' => '',
+        );
+
+        if ( 'Rank Math' === $seo_plugin ) {
+            $options = (array) get_option( 'rank-math-options-titles', array() );
+            $custom_robots = $options[ "pt_{$post_type}_custom_robots" ] ?? false;
+            $use_custom_robots = in_array( $custom_robots, array( 'on', true, 1, '1' ), true );
+            $robots = $use_custom_robots
+                ? ( $options[ "pt_{$post_type}_robots" ] ?? array( 'index' ) )
+                : ( $options['robots_global'] ?? array( 'index' ) );
+
+            $summary['noindex'] = in_array( 'noindex', (array) $robots, true );
+            $summary['title'] = isset( $options[ "pt_{$post_type}_title" ] )
+                ? (string) $options[ "pt_{$post_type}_title" ]
+                : '%title% %sep% %sitename%';
+            $summary['description'] = isset( $options[ "pt_{$post_type}_description" ] )
+                ? (string) $options[ "pt_{$post_type}_description" ]
+                : '%excerpt%';
+        } elseif ( 'Yoast SEO' === $seo_plugin ) {
+            $options = (array) get_option( 'wpseo_titles', array() );
+            $summary['noindex'] = ! empty( $options[ "noindex-{$post_type}" ] );
+            $summary['title'] = isset( $options[ "title-{$post_type}" ] )
+                ? (string) $options[ "title-{$post_type}" ]
+                : '%%title%% %%page%% %%sep%% %%sitename%%';
+            $summary['description'] = isset( $options[ "metadesc-{$post_type}" ] )
+                ? (string) $options[ "metadesc-{$post_type}" ]
+                : '';
+        } elseif ( 'All in One SEO' === $seo_plugin && function_exists( 'aioseo' ) ) {
+            $dynamic_options = aioseo()->dynamicOptions->noConflict();
+            $post_type_options = $dynamic_options->searchAppearance->postTypes;
+
+            if ( $post_type_options->has( $post_type ) ) {
+                $type_options = $post_type_options->{ $post_type };
+                $robots_options = $type_options->advanced->robotsMeta;
+                $global_robots_options = aioseo()->options->searchAppearance->advanced->globalRobotsMeta;
+
+                $summary['noindex'] = empty( $type_options->show )
+                    || (
+                        empty( $robots_options->default )
+                            ? ! empty( $robots_options->noindex )
+                            : ( empty( $global_robots_options->default ) && ! empty( $global_robots_options->noindex ) )
+                    );
+                $summary['title'] = (string) $type_options->title;
+                $summary['description'] = (string) $type_options->metaDescription;
+            }
+        }
+
+        if ( '0' === (string) get_option( 'blog_public', 1 ) ) {
+            $summary['noindex'] = true;
+        }
+
+        return $summary;
+    }
+
+    private function get_post_type_missing_seo_counts( $post_type, $seo_plugin ) {
+        global $wpdb;
+
+        $meta_keys = array(
+            'Rank Math'       => array( 'rank_math_title', 'rank_math_description' ),
+            'Yoast SEO'       => array( '_yoast_wpseo_title', '_yoast_wpseo_metadesc' ),
+            'All in One SEO'  => array( '_aioseo_title', '_aioseo_description' ),
+        );
+
+        if ( ! isset( $meta_keys[ $seo_plugin ] ) ) {
+            return new WP_Error(
+                'gumamela_seo_summary_plugin_unsupported',
+                __( 'Missing SEO counts are not supported for the active SEO plugin.', 'gumamela' )
+            );
+        }
+
+        list( $title_meta_key, $description_meta_key ) = $meta_keys[ $seo_plugin ];
+        $query = $wpdb->prepare(
+            "SELECT
+                SUM( NOT EXISTS (
+                    SELECT 1
+                    FROM {$wpdb->postmeta} AS title_meta
+                    WHERE title_meta.post_id = items.ID
+                        AND title_meta.meta_key = %s
+                        AND TRIM( title_meta.meta_value ) <> ''
+                ) ) AS missing_title,
+                SUM( NOT EXISTS (
+                    SELECT 1
+                    FROM {$wpdb->postmeta} AS description_meta
+                    WHERE description_meta.post_id = items.ID
+                        AND description_meta.meta_key = %s
+                        AND TRIM( description_meta.meta_value ) <> ''
+                ) ) AS missing_description
+            FROM {$wpdb->posts} AS items
+            WHERE items.post_type = %s
+                AND items.post_status = %s",
+            $title_meta_key,
+            $description_meta_key,
+            $post_type,
+            'publish'
+        );
+        $counts = $wpdb->get_row( $query, ARRAY_A );
+
+        if ( ! is_array( $counts ) || '' !== $wpdb->last_error ) {
+            error_log(
+                sprintf(
+                    'Gumamela: failed to count missing SEO metadata for post type %s: %s',
+                    $post_type,
+                    $wpdb->last_error
+                )
+            );
+
+            return new WP_Error(
+                'gumamela_seo_summary_count_failed',
+                __( 'Missing SEO counts could not be calculated.', 'gumamela' )
+            );
+        }
+
+        return array(
+            'missing_title'       => (int) $counts['missing_title'],
+            'missing_description' => (int) $counts['missing_description'],
+        );
+    }
+
+    private function get_post_type_index_counts( $post_type, $seo_plugin, $global_noindex, $force_noindex ) {
+        global $wpdb;
+
+        if ( 'Rank Math' === $seo_plugin ) {
+            $index_pattern = '%' . $wpdb->esc_like( 's:5:"index";' ) . '%';
+            $noindex_pattern = '%' . $wpdb->esc_like( 's:7:"noindex";' ) . '%';
+            $has_index = $wpdb->prepare(
+                "EXISTS (
+                    SELECT 1
+                    FROM {$wpdb->postmeta} AS index_meta
+                    WHERE index_meta.post_id = items.ID
+                        AND index_meta.meta_key = %s
+                        AND index_meta.meta_value LIKE %s
+                )",
+                'rank_math_robots',
+                $index_pattern
+            );
+            $has_noindex = $wpdb->prepare(
+                "EXISTS (
+                    SELECT 1
+                    FROM {$wpdb->postmeta} AS noindex_meta
+                    WHERE noindex_meta.post_id = items.ID
+                        AND noindex_meta.meta_key = %s
+                        AND noindex_meta.meta_value LIKE %s
+                )",
+                'rank_math_robots',
+                $noindex_pattern
+            );
+        } elseif ( 'Yoast SEO' === $seo_plugin ) {
+            $has_index = $wpdb->prepare(
+                "EXISTS (
+                    SELECT 1
+                    FROM {$wpdb->postmeta} AS index_meta
+                    WHERE index_meta.post_id = items.ID
+                        AND index_meta.meta_key = %s
+                        AND index_meta.meta_value = %s
+                )",
+                '_yoast_wpseo_meta-robots-noindex',
+                '2'
+            );
+            $has_noindex = $wpdb->prepare(
+                "EXISTS (
+                    SELECT 1
+                    FROM {$wpdb->postmeta} AS noindex_meta
+                    WHERE noindex_meta.post_id = items.ID
+                        AND noindex_meta.meta_key = %s
+                        AND noindex_meta.meta_value = %s
+                )",
+                '_yoast_wpseo_meta-robots-noindex',
+                '1'
+            );
+        } elseif ( 'All in One SEO' === $seo_plugin && function_exists( 'aioseo' ) ) {
+            $aioseo_posts_table = $wpdb->prefix . 'aioseo_posts';
+            $has_index = "EXISTS (
+                SELECT 1
+                FROM {$aioseo_posts_table} AS index_meta
+                WHERE index_meta.post_id = items.ID
+                    AND index_meta.robots_default = 0
+                    AND index_meta.robots_noindex = 0
+            )";
+            $has_noindex = "EXISTS (
+                SELECT 1
+                FROM {$aioseo_posts_table} AS noindex_meta
+                WHERE noindex_meta.post_id = items.ID
+                    AND noindex_meta.robots_default = 0
+                    AND noindex_meta.robots_noindex = 1
+            )";
+        } else {
+            return new WP_Error(
+                'gumamela_seo_index_count_plugin_unsupported',
+                __( 'Index counts are not supported for the active SEO plugin.', 'gumamela' )
+            );
+        }
+
+        if ( $force_noindex ) {
+            $noindex_condition = '1 = 1';
+            $index_condition = '1 = 0';
+        } elseif ( $global_noindex ) {
+            $noindex_condition = "NOT {$has_index}";
+            $index_condition = $has_index;
+        } else {
+            $noindex_condition = "({$has_noindex} AND NOT {$has_index})";
+            $index_condition = "({$has_index} OR NOT {$has_noindex})";
+        }
+
+        $post_type_sql = $wpdb->prepare( '%s', $post_type );
+        $post_status_sql = $wpdb->prepare( '%s', 'publish' );
+        $query = "SELECT
+                SUM( CASE WHEN {$noindex_condition} THEN 1 ELSE 0 END ) AS noindexed,
+                SUM( CASE WHEN {$index_condition} THEN 1 ELSE 0 END ) AS indexed
+            FROM {$wpdb->posts} AS items
+            WHERE items.post_type = {$post_type_sql}
+                AND items.post_status = {$post_status_sql}";
+        $wpdb->last_error = '';
+        $counts = $wpdb->get_row( $query, ARRAY_A );
+
+        if ( ! is_array( $counts ) || '' !== $wpdb->last_error ) {
+            error_log(
+                sprintf(
+                    'Gumamela: failed to count indexed SEO items for post type %s: %s',
+                    $post_type,
+                    $wpdb->last_error
+                )
+            );
+
+            return new WP_Error(
+                'gumamela_seo_index_count_failed',
+                __( 'Index counts could not be calculated.', 'gumamela' )
+            );
+        }
+
+        return array(
+            'noindexed' => (int) $counts['noindexed'],
+            'indexed'   => (int) $counts['indexed'],
+        );
     }
 
     public function setup() {
