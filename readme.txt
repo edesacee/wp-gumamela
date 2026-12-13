@@ -41,9 +41,15 @@ This plugin connects your WordPress site to the Gumamela web application (https:
 = How to Connect Your Website =
 1. Install using the WordPress built-in Plugin installer, or extract the zip file and upload the contents to the `/wp-content/plugins/` directory of your WordPress installation.
 2. Activate the plugin through the **Plugins** menu in WordPress.
-3. Go to https://my.gumamela.app and click the **Add WP Site** button.
-4. Enter your site details (including your WordPress Application Password) and click **Save Site**.
-5. Return to the dashboard, locate your URL, and click **Inspect** to view your Pages, Posts, and Blocked Pages tabs.
+3. In the **Gumamela** menu in WordPress, follow the setup instructions. Activate exactly one supported SEO plugin: Rank Math, Yoast SEO, or All in One SEO.
+4. Create an Application Password from **Users > Profile** using an Administrator account. Copy the generated password; do not use your regular WordPress password.
+5. Sign in at https://my.gumamela.app, click **Add WP Site**, and enter your site URL, WordPress username, and Application Password.
+6. After saving the site, click **Inspect** beside it in the Gumamela dashboard to view its Pages, Posts, and Blocked Pages.
+
+= Troubleshooting =
+* If the Gumamela page reports an SEO plugin issue, activate one supported SEO plugin and deactivate any other supported SEO plugins.
+* Use HTTPS and confirm that your site's WordPress REST API is reachable at `/wp-json/`.
+* If WordPress is set to discourage search engines, review **Settings > Reading**. This setting can prevent search engines from indexing the site.
 
 == Changelog ==
 

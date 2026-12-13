@@ -152,6 +152,12 @@ class GMML_Admin_Menu {
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            <div>View the complete report @ <a href="https://my.gumamela.app" target="_blank">Gumamela.App</a></div>
+            <?php
+            
+            $this->render_user_instructions( $active_seo_plugins );
+
+            ?>
             <?php if ( ! empty( $count_error ) ) : ?>
                 <div class="notice notice-error inline">
                     <p><?php echo esc_html__( 'Some SEO counts could not be calculated. Check the WordPress error log for details.', 'gumamela' ); ?></p>
@@ -160,6 +166,89 @@ class GMML_Admin_Menu {
             <?php
         }
 
+        echo '</div>';
+    }
+
+    /**
+     * Displays first-time setup steps for the site administrator.
+     *
+     * @param array $active_seo_plugins Supported SEO plugins currently active.
+     * @return void
+     */
+    private function render_user_instructions( $active_seo_plugins ) {
+        $active_count = count( $active_seo_plugins );
+
+        echo '<div class="card" style="max-width: 100%; margin: 16px 0;">';
+        echo '<h2>' . esc_html__( 'Get started with Gumamela', 'gumamela' ) . '</h2>';
+        echo '<p>' . esc_html__( 'Follow these steps to connect this WordPress website to your Gumamela dashboard and start reviewing its SEO data.', 'gumamela' ) . '</p>';
+        echo '<ol>';
+        echo '<li>' . sprintf(
+            wp_kses(
+                __( '<a href="%1$s" target="_blank" rel="noopener noreferrer">Create a Gumamela account</a> or sign in to your <a href="%2$s" target="_blank" rel="noopener noreferrer">Gumamela dashboard</a>.', 'gumamela' ),
+                array(
+                    'a' => array(
+                        'href'   => array(),
+                        'target' => array(),
+                        'rel'    => array(),
+                    ),
+                )
+            ),
+            esc_url( 'https://gumamela.app/create-account/' ),
+            esc_url( 'https://my.gumamela.app' )
+        ) . '</li>';
+
+        if ( 0 === $active_count ) {
+            echo '<li><strong>' . esc_html__( 'Install and activate exactly one supported SEO plugin:', 'gumamela' ) . '</strong> ';
+            $plugin_links = array();
+            foreach ( array( 'Rank Math SEO', 'Yoast SEO', 'All in One SEO' ) as $plugin_name ) {
+                $plugin_url    = add_query_arg(
+                    array(
+                        'tab'  => 'search',
+                        'type' => 'term',
+                        's'    => $plugin_name,
+                    ),
+                    admin_url( 'plugin-install.php' )
+                );
+                $plugin_links[] = '<a href="' . esc_url( $plugin_url ) . '">' . esc_html( $plugin_name ) . '</a>';
+            }
+            echo implode( ', ', $plugin_links ) . '.</li>';
+        }
+        elseif ( $active_count > 1 ) {
+            echo '<li><strong>' . esc_html__( 'Choose one supported SEO plugin and deactivate the others.', 'gumamela' ) . '</strong> ';
+            echo esc_html( implode( ', ', $active_seo_plugins ) ) . '</li>';
+        }
+        else {
+            echo '<li>' . esc_html__( 'Your supported SEO plugin is active:', 'gumamela' ) . ' <strong>' . esc_html( reset( $active_seo_plugins ) ) . '</strong>.</li>';
+        }
+
+        echo '<li>' . sprintf(
+            wp_kses(
+                __( 'Create a WordPress Application Password from your <a href="%1$s">Profile</a>. Use an Administrator account, name the password “Gumamela Connector”, and copy it when WordPress displays it.', 'gumamela' ),
+                array(
+                    'a' => array(
+                        'href' => array(),
+                    ),
+                )
+            ),
+            esc_url( admin_url( 'profile.php' ) )
+        ) . '</li>';
+        echo '<li>' . sprintf(
+            wp_kses(
+                __( 'In the Gumamela dashboard, choose <strong>Add WP Site</strong>, then enter this site’s URL, your WordPress username, and the Application Password. Do not use your regular WordPress password. <a href="%1$s" target="_blank" rel="noopener noreferrer">Open Gumamela</a>.', 'gumamela' ),
+                array(
+                    'a'      => array(
+                        'href'   => array(),
+                        'target' => array(),
+                        'rel'    => array(),
+                    ),
+                    'strong' => array(),
+                )
+            ),
+            esc_url( 'https://my.gumamela.app' )
+        ) . '</li>';
+        echo '<li>' . esc_html__( 'After the site is added, return to your Gumamela dashboard and select Inspect beside the site to view its Pages, Posts, and Blocked Pages.', 'gumamela' ) . '</li>';
+        echo '</ol>';
+        echo '<p class="description">' . esc_html__( 'Use HTTPS for this website and make sure its WordPress REST API is reachable. The SEO summary below also warns you if WordPress is discouraging search engines.', 'gumamela' ) . '</p>';
         echo '</div>';
     }
 
