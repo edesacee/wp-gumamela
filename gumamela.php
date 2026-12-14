@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Gumamela
- * Description: Monitor SEO health across your WordPress websites on one dashboard...
+ * Description: Connect multiple WordPress sites to our web app and monitor all your SEO health on one unified dashboard.
  * Version: 1.0.0
  * Requires at least: 6.8
  * Requires PHP: 7.4
