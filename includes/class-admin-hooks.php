@@ -8,11 +8,25 @@ class GMML_AdminHooks {
         $this->admin_menu = new GMML_Admin_Menu();
 
         add_action( 'admin_menu', [ $this, 'register_admin_menu' ] );
+        add_filter(
+            'plugin_action_links_' . plugin_basename( dirname( __DIR__ ) . '/gumamela.php' ),
+            [ $this, 'add_setup_link' ]
+        );
         add_action( 'save_post', [ $this, 'update_my_true_modified_date' ], 11, 2 );  
 
         add_action( 'save_post', ['GMML_Helpers', '__mark_site_updated'] );
         add_action( 'delete_post', ['GMML_Helpers', '__mark_site_updated'] );
         add_action( 'updated_option',   [ $this, 'optionUpdated' ]);      
+    }
+
+    public function add_setup_link( $links ) {
+        $links[] = sprintf(
+            '<a href="%s">%s</a>',
+            esc_url( admin_url( 'admin.php?page=gumamela-connector' ) ),
+            esc_html__( 'Setup', 'gumamela' )
+        );
+
+        return $links;
     }
 
     public function optionUpdated( $option_name ) {
