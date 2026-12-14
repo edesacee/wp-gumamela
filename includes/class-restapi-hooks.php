@@ -266,6 +266,7 @@ class GMML_RestApiHooks {
 					'slug'      => get_post_field('post_name'),
 					'link'      => get_permalink(),
 					'date'      => get_the_date('c'),
+					'gmml_approved' => ! empty( get_post_meta( $post_id, 'gmml_approved', true ) ),
 				);
 			}
 			wp_reset_postdata();
@@ -280,6 +281,54 @@ class GMML_RestApiHooks {
 
 		return $response;
 	}	
+
+	public function update_blocked_item_approval( WP_REST_Request $request ) {
+		$post_id  = absint( $request->get_param( 'post_id' ) );
+		$approved = $request->get_param( 'approved' );
+		$post     = $post_id ? get_post( $post_id ) : null;
+
+		if ( ! $post || 'publish' !== $post->post_status ) {
+			return new WP_Error(
+				'gmml_blocked_item_not_found',
+				__( 'The requested blocked item was not found.', 'gumamela' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		$post_type = get_post_type_object( $post->post_type );
+		if ( ! $post_type || ! $post_type->public || ! current_user_can( 'edit_post', $post_id ) ) {
+			return new WP_Error(
+				'gmml_blocked_item_forbidden',
+				__( 'You are not allowed to update this blocked item.', 'gumamela' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		if ( ! is_bool( $approved ) ) {
+			return new WP_Error(
+				'gmml_invalid_blocked_approval',
+				__( 'Provide a valid approval value.', 'gumamela' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$meta_value = $approved ? '1' : '0';
+		$updated    = update_post_meta( $post_id, 'gmml_approved', $meta_value );
+		if ( false === $updated && $meta_value !== (string) get_post_meta( $post_id, 'gmml_approved', true ) ) {
+			return new WP_Error(
+				'gmml_blocked_approval_save_failed',
+				__( 'The blocked item approval could not be saved.', 'gumamela' ),
+				array( 'status' => 500 )
+			);
+		}
+
+		return rest_ensure_response(
+			array(
+				'id'            => $post_id,
+				'gmml_approved' => $approved,
+			)
+		);
+	}
 
 	public function registerRoutes() {
 		register_rest_route(
@@ -340,7 +389,23 @@ class GMML_RestApiHooks {
 					),				
 				),
 			)
-		);		
+		);
+
+		register_rest_route(
+			GMMLApp::REST_NAMESPACE,
+			'/blocked/(?P<post_id>\d+)/approval',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'update_blocked_item_approval' ),
+				'permission_callback' => array( $this, 'canReadOptions' ),
+				'args'                => array(
+					'approved' => array(
+						'required' => true,
+						'type'     => 'boolean',
+					),
+				),
+			)
+		);
 	} 
 
 	public function canReadOptions() {
