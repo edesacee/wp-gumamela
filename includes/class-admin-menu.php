@@ -112,7 +112,7 @@ class GMML_Admin_Menu {
                 <thead>
                     <tr>
                         <th scope="col"><?php echo esc_html__( 'Post Type', 'gumamela' ); ?></th>
-                        <th scope="col"><?php echo esc_html__( 'Index / No Index', 'gumamela' ); ?></th>
+                        <th scope="col"><?php echo esc_html__( 'Default Indexing', 'gumamela' ); ?></th>
                         <th scope="col"><?php echo esc_html__( 'Default SEO Title', 'gumamela' ); ?></th>
                         <th scope="col"><?php echo esc_html__( 'Default Meta Description', 'gumamela' ); ?></th>
                         <th scope="col"><?php echo esc_html__( 'Missing SEO Title', 'gumamela' ); ?></th>

@@ -10,6 +10,7 @@ class GMML_ResetData {
         add_action( 'activated_plugin', [$class_name, '__gmml_catch_plugin_activation'], 10, 2 );
         add_action( 'deactivated_plugin', [$class_name, '__gmml_catch_plugin_deactivation'], 10, 2 );
         add_action( 'admin_init', [$class_name, '__gmml_process_seo_queue_after_redirect'] );
+        add_action( 'admin_init', [$class_name, '__gmml_redirect_after_activation'] );
         add_action( 'gmml_process_seo_batch_action', [$class_name, '__gmml_run_chunked_seo_update'] );        
     }
 
@@ -21,6 +22,34 @@ class GMML_ResetData {
     public static function __gmml_catch_plugin_activation( $plugin, $network_activate ) {
         set_transient( 'gmml_trigger_seo_queue', true, 60 );
         GMML_Helpers::__mark_site_updated('activated_plugin');
+
+        if (
+            ! $network_activate
+            && plugin_basename( dirname( __DIR__ ) . '/gumamela.php' ) === $plugin
+        ) {
+            set_transient( 'gmml_activation_redirect_' . get_current_user_id(), true, MINUTE_IN_SECONDS );
+        }
+    }
+
+    public static function __gmml_redirect_after_activation() {
+        $transient_key = 'gmml_activation_redirect_' . get_current_user_id();
+        if ( ! get_transient( $transient_key ) ) {
+            return;
+        }
+
+        delete_transient( $transient_key );
+
+        if (
+            is_network_admin()
+            || wp_doing_ajax()
+            || isset( $_GET['activate-multi'] )
+            || ! current_user_can( 'manage_options' )
+        ) {
+            return;
+        }
+
+        wp_safe_redirect( admin_url( 'admin.php?page=gumamela-connector' ) );
+        exit;
     }
 
     public static function __gmml_process_seo_queue_after_redirect() {
