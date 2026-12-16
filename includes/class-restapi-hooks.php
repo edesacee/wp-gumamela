@@ -344,6 +344,16 @@ class GMML_RestApiHooks {
 			)
 		);
 
+		register_rest_route(
+			GMMLApp::REST_NAMESPACE,
+			'/seo-summary',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( 'GMML_Admin_Menu', 'get_post_type_seo_summary_data' ),
+				'permission_callback' => array( $this, 'canReadOptions' ),
+			)
+		);
+
 	    register_rest_route(
 	    	GMMLApp::REST_NAMESPACE, 
 	    	'/get-wp-options', 

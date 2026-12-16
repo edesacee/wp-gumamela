@@ -138,10 +138,10 @@ class GMML_Admin_Menu {
                 </thead>
                 <tbody>
                     <?php foreach ( $summary_post_types as $post_type_object ) : ?>
-                        <?php $summary = $this->get_post_type_seo_summary( $post_type_object->name, $seo_plugin_used ); ?>
-                        <?php $missing_counts = $this->get_post_type_missing_seo_counts( $post_type_object->name, $seo_plugin_used ); ?>
+                        <?php $summary = self::get_post_type_seo_summary( $post_type_object->name, $seo_plugin_used ); ?>
+                        <?php $missing_counts = self::get_post_type_missing_seo_counts( $post_type_object->name, $seo_plugin_used ); ?>
                         <?php
-                        $index_counts = $this->get_post_type_index_counts(
+                        $index_counts = self::get_post_type_index_counts(
                             $post_type_object->name,
                             $seo_plugin_used,
                             $summary['noindex'] && ! $discourage_search_engines,
@@ -375,7 +375,81 @@ class GMML_Admin_Menu {
         return $plugin_status;
     }
 
-    private function get_post_type_seo_summary( $post_type, $seo_plugin ) {
+    public static function get_post_type_seo_summary_data() {
+        $active_seo_plugins = GMML_Helpers::__getActiveSeoPlugin();
+        if ( 1 !== count( $active_seo_plugins ) ) {
+            return new WP_Error(
+                'gumamela_seo_summary_unavailable',
+                __( 'Post type SEO values require exactly one supported SEO plugin to be active.', 'gumamela' ),
+                array( 'status' => 409 )
+            );
+        }
+
+        $seo_plugin = reset( $active_seo_plugins );
+        $post_type_objects = get_post_types( array( 'public' => true ), 'objects' );
+        $summary_post_types = array();
+
+        foreach ( array( 'post', 'page' ) as $post_type ) {
+            if ( isset( $post_type_objects[ $post_type ] ) ) {
+                $summary_post_types[] = $post_type_objects[ $post_type ];
+            }
+        }
+
+        $custom_post_type_objects = array();
+        foreach ( $post_type_objects as $post_type_object ) {
+            if (
+                empty( $post_type_object->_builtin )
+                && ! in_array( $post_type_object->name, array( 'post', 'page' ), true )
+            ) {
+                $custom_post_type_objects[] = $post_type_object;
+            }
+        }
+
+        usort(
+            $custom_post_type_objects,
+            function ( $left, $right ) {
+                return strcasecmp( $left->labels->name, $right->labels->name );
+            }
+        );
+        $summary_post_types = array_merge( $summary_post_types, $custom_post_type_objects );
+        $discourage_search_engines = '0' === (string) get_option( 'blog_public', 1 );
+        $rows = array();
+
+        foreach ( $summary_post_types as $post_type_object ) {
+            $post_type = $post_type_object->name;
+            $summary = self::get_post_type_seo_summary( $post_type, $seo_plugin );
+            $missing_counts = self::get_post_type_missing_seo_counts( $post_type, $seo_plugin );
+            $index_counts = self::get_post_type_index_counts(
+                $post_type,
+                $seo_plugin,
+                $summary['noindex'] && ! $discourage_search_engines,
+                $discourage_search_engines
+            );
+
+            if ( is_wp_error( $missing_counts ) ) {
+                return $missing_counts;
+            }
+            if ( is_wp_error( $index_counts ) ) {
+                return $index_counts;
+            }
+
+            $rows[] = array(
+                'slug'                    => $post_type,
+                'label'                   => $post_type_object->labels->name,
+                'default_indexing'        => $summary['noindex'] ? 'noindex' : 'index',
+                'default_seo_title'       => $summary['title'],
+                'default_meta_description' => $summary['description'],
+                'missing_seo_title'       => $missing_counts['missing_title'],
+                'missing_meta_description' => $missing_counts['missing_description'],
+                'noindexed'               => $index_counts['noindexed'],
+                'indexed'                 => $index_counts['indexed'],
+            );
+        }
+
+        return array( 'post_types' => $rows );
+    }
+
+    private static function get_post_type_seo_summary( $post_type, $seo_plugin ) {
         $summary = array(
             'noindex'     => false,
             'title'       => '',
@@ -433,7 +507,7 @@ class GMML_Admin_Menu {
         return $summary;
     }
 
-    private function get_post_type_missing_seo_counts( $post_type, $seo_plugin ) {
+    private static function get_post_type_missing_seo_counts( $post_type, $seo_plugin ) {
         global $wpdb;
 
         $meta_keys = array(
@@ -497,7 +571,7 @@ class GMML_Admin_Menu {
         );
     }
 
-    private function get_post_type_index_counts( $post_type, $seo_plugin, $global_noindex, $force_noindex ) {
+    private static function get_post_type_index_counts( $post_type, $seo_plugin, $global_noindex, $force_noindex ) {
         global $wpdb;
 
         if ( 'Rank Math' === $seo_plugin ) {
