@@ -29,31 +29,31 @@ final class GMMLApp {
 		new GMML_AdminHooks();
 		new GMML_ResetData();
 		new GMML_RestApiHooks();
+
+		add_action('admin_enqueue_scripts', array($this, 'addAdminScripts'));
 	}
 
-	// add_action('admin_enqueue_scripts', array($this, 'addAdminScripts'));
+	public function addAdminScripts() {
+		wp_enqueue_script('jquery');
 
-	// public function addAdminScripts() {
-	// 	wp_enqueue_script('jquery');
+		$plugin_url		= plugin_dir_url(__FILE__);
+		$plugin_path	= plugin_dir_path(__FILE__);
 
-	// 	$plugin_url		= plugin_dir_url(__FILE__);
-	// 	$plugin_path	= plugin_dir_path(__FILE__);
+		$plugin_folder	= basename(dirname(__FILE__));
 
-	// 	$plugin_folder	= basename(dirname(__FILE__));
+		$scripts_ver = '1.0.8';
 
-	// 	$scripts_ver = '1.0.0';
+		$admin_scripts = $plugin_url . 'assets/scripts/admin-scripts.js';
+		$admin_styles  = $plugin_url . 'assets/styles/admin-styles.css';
 
-	// 	$admin_scripts = $plugin_url . 'assets/scripts/admin-scripts.js';
-	// 	$admin_styles  = $plugin_url . 'assets/styles/admin-styles.css';
+		if (file_exists($plugin_path . 'assets/scripts/admin-scripts.js')) {
+			wp_enqueue_script($plugin_folder . '-admin-scripts', $admin_scripts, array('jquery'), $scripts_ver, array('in_footer' => true));
+		}
 
-	// 	if (file_exists($plugin_path . 'assets/scripts/admin-scripts.js')) {
-	// 		wp_enqueue_script($plugin_folder . '-admin-scripts', $admin_scripts, array('jquery'), $scripts_ver, array('in_footer' => true));
-	// 	}
-
-	// 	if (file_exists($plugin_path . 'assets/styles/admin-styles.css')) {
-	// 		wp_enqueue_style($plugin_folder . '-admin-styles', $admin_styles, array(), $scripts_ver ? $scripts_ver : false);
-	// 	}
-	// }
+		if (file_exists($plugin_path . 'assets/styles/admin-styles.css')) {
+			wp_enqueue_style($plugin_folder . '-admin-styles', $admin_styles, array(), $scripts_ver ? $scripts_ver : false);
+		}
+	}
 }
 
 add_action(

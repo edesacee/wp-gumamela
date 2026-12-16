@@ -12,3 +12,25 @@
     border-radius: 50%;
     animation: wp-spin 1s linear infinite;
 }
+
+a:focus,
+a:active {
+  outline: none;
+  box-shadow: none;
+}
+.gumamela-connector-panel {
+    margin: 20px 0;
+}
+.gumamela-connector-panel .passed-items {
+    font-size: 15px;
+    margin: 25px 0;
+}
+.gumamela-connector-panel .passed-items li {
+    margin: 10px 0;
+}
+.gumamela-connector-panel .passed-items li img {
+    margin-right: 5px!important;
+}
+.gumamela-connector-panel .passed-items span {
+    margin-right: 5px;
+}

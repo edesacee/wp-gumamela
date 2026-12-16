@@ -23,6 +23,12 @@ class GMML_Admin_Menu {
 
         echo '<div class="wrap">';
         echo '<h1>' . esc_html__('Gumamela', 'gumamela') . '</h1>';
+
+        echo '<h2 class="nav-tab-wrapper gumamela-connector-tabs">';
+        echo '<a href="#gumamela-site-audit" class="nav-tab gumamela-connector-tab nav-tab-active" id="gumamela-site-audit-tab" role="tab" aria-controls="gumamela-site-audit" aria-selected="true" tabindex="0">' . esc_html__( 'Site Audit', 'gumamela' ) . '</a>';
+        echo '<a href="#gumamela-setup-connection" class="nav-tab gumamela-connector-tab" id="gumamela-setup-connection-tab" role="tab" aria-controls="gumamela-setup-connection" aria-selected="false" tabindex="0">' . esc_html__( 'Setup & Connection', 'gumamela' ) . '</a>';
+        echo '</h2>';
+        echo '<section id="gumamela-setup-connection" class="gumamela-connector-panel" role="tabpanel" aria-labelledby="gumamela-setup-connection-tab" hidden>';
         
         foreach ($supported_seo_plugins as $plugin) {
             $plugin_links[] = '<a href="' . admin_url('plugin-install.php?tab=search&type=term&s=' . urlencode($plugin)) . '">' . esc_html($plugin) . '</a>';
@@ -47,33 +53,42 @@ class GMML_Admin_Menu {
         $added_to_gumamela = get_option('gumamela_added_to_account', true);
 
         if ($supported_plugin_passed && $only_one_seo_plugin_active) { ?>
-            <div><p><?php echo esc_html__('Gumamela configuration is complete.', 'gumamela') ?> 🎉</p></div>
-            <h2>&#9989; <?php echo esc_html__('SEO Plugin Used:', 'gumamela') . ' ' . esc_html(implode(', ', $active_seo_plugins)); ?></h2>
+            <div><h2><?php echo esc_html__('Your WordPress is ready for Gumamela.', 'gumamela') ?> 🎉</h2></div>
+            <ul class="passed-items">
+                <li><?php echo '<span>' . ($supported_plugin_passed ? '&#9989;' : '&#10060;') . '</span>' . esc_html__('Supported SEO Plugin', 'gumamela') ?></li>
+                <li><?php echo '<span>' . ($only_one_seo_plugin_active ? '&#9989;' : '&#10060') . '</span>' . esc_html__('Only One SEO Plugin Active', 'gumamela') ?></li>
+            </ul>
+            <h2>Connect this site to your Gumamela account to monitor all your SEO titles, meta descriptions, and blocked pages in one unified dashboard.</h2>
             <?php
-
-            if (get_option('gmml_refresh_status') === 'in-progress') {
-                echo '<h2>&#9989; ' . esc_html__('SEO data: Being updated.', 'gumamela') . '</h2>';
-            }
-            else {
-                echo '<h2>&#9989; ' . esc_html__('SEO data: Ready!', 'gumamela') . '</h2>';
-            }
         }
         else {
-        ?>
-        <ul>
-            <li><?php echo ($supported_plugin_passed ? '&#9989;' : '&#10060;') . esc_html__('Supported SEO Plugin', 'gumamela') ?></li>
-            <li><?php echo ($only_one_seo_plugin_active ? '&#9989;' : '&#10060') . esc_html__('Only One SEO Plugin Active', 'gumamela') ?></li>
-        </ul>
-        <?php
+            ?>
+            <div><h2><?php echo esc_html__('Your WordPress is almost ready for Gumamela.', 'gumamela') ?> 🎉</h2></div>
+            <ul class="passed-items">
+                <li><?php echo '<span>' . ($supported_plugin_passed ? '&#9989;' : '&#10060;') . '</span>' . esc_html__('Supported SEO Plugin', 'gumamela') ?></li>
+                <li><?php echo '<span>' . ($only_one_seo_plugin_active ? '&#9989;' : '&#10060') . '</span>' . esc_html__('Only One SEO Plugin Active', 'gumamela') ?></li>
+            </ul>
+            <h2>Connect this site to your Gumamela account to monitor all your SEO titles, meta descriptions, and blocked pages in one unified dashboard.</h2>
+            <?php
         }
+
+        $this->render_user_instructions( $active_seo_plugins );
+        echo '</section>';
+        echo '<section id="gumamela-site-audit" class="gumamela-connector-panel" role="tabpanel" aria-labelledby="gumamela-site-audit-tab">';
+
+        $allowed_html = array(
+            'p'      => array(),
+            'strong' => array(),
+        );
 
         $visibility_notice_class = $search_engines_discouraged ? 'notice-warning' : 'notice-success';
         $visibility_status = $search_engines_discouraged
-            ? __( 'Enabled - WordPress asks search engines not to index this site.', 'gumamela' )
+            ? __( '<strong>Enabled - Search Engine Visibility is Blocked.</strong><p>WordPress is currently telling search engines not to index your website. This is normal for staging or unfinished sites, but it will prevent live sites from getting organic traffic.</p><p><strong>How to fix:</strong> Go to Settings > Reading in your WordPress dashboard and uncheck Discourage search engines from indexing this site.</p>', 'gumamela' )
             : __( 'Disabled - WordPress is not discouraging search engines.', 'gumamela' );
+        
         echo '<div class="notice ' . esc_attr( $visibility_notice_class ) . ' inline"><p><strong>'
             . esc_html__( 'Discourage search engines', 'gumamela' ) . ':</strong> '
-            . esc_html( $visibility_status ) . '</p></div>';
+            . wp_kses( $visibility_status, $allowed_html ) . '</p></div>';
 
         if ( 1 === $total_active_plugins ) {
             $seo_plugin_used = reset( $active_seo_plugins );
@@ -152,11 +167,8 @@ class GMML_Admin_Menu {
                     <?php endforeach; ?>
                 </tbody>
             </table>
-            <div>View the complete report @ <a href="https://my.gumamela.app" target="_blank">Gumamela.App</a></div>
             <?php
             
-            $this->render_user_instructions( $active_seo_plugins );
-
             ?>
             <?php if ( ! empty( $count_error ) ) : ?>
                 <div class="notice notice-error inline">
@@ -165,8 +177,59 @@ class GMML_Admin_Menu {
             <?php endif; ?>
             <?php
         }
+        else if ($total_active_plugins > 1) {
+            echo '<div class="error inline">We cannot show SEO details. You have more than one SEO plugin active.</div>';
+        }
+        else {
+            echo '<div class="error inline">We cannot show SEO details. We only support Rank Math SEO, Yoast, or All in One SEO Plugin.</div>';
+        }
 
+        echo '</section>';
         echo '</div>';
+        ?>
+        <script>
+        ( function () {
+            var tabs = document.querySelectorAll('.gumamela-connector-tab');
+
+            function activateTabFromUrl() {
+                var activeTab = Array.prototype.find.call( tabs, function ( tab ) {
+                    return tab.getAttribute( 'href' ) === window.location.hash;
+                } );
+
+                if ( ! activeTab ) {
+                    activeTab = document.getElementById( 'gumamela-site-audit-tab' );
+                }
+
+                tabs.forEach( function ( tab ) {
+                    var isActive = tab === activeTab;
+                    tab.classList.toggle( 'nav-tab-active', isActive );
+                    tab.setAttribute( 'aria-selected', isActive ? 'true' : 'false' );
+
+                    var panel = document.getElementById( tab.getAttribute( 'aria-controls' ) );
+                    if ( panel ) {
+                        panel.hidden = ! isActive;
+                    }
+                } );
+            }
+
+            tabs.forEach( function ( tab ) {
+                tab.addEventListener( 'click', function ( event ) {
+                    event.preventDefault();
+
+                    if ( window.location.hash !== tab.getAttribute( 'href' ) ) {
+                        window.history.pushState( null, '', tab.getAttribute( 'href' ) );
+                    }
+
+                    activateTabFromUrl();
+                } );
+            } );
+
+            window.addEventListener( 'popstate', activateTabFromUrl );
+            window.addEventListener( 'hashchange', activateTabFromUrl );
+            activateTabFromUrl();
+        }() );
+        </script>
+        <?php
     }
 
     /**

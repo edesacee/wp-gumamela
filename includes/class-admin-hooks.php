@@ -23,7 +23,7 @@ class GMML_AdminHooks {
         $links[] = sprintf(
             '<a href="%s">%s</a>',
             esc_url( admin_url( 'admin.php?page=gumamela-connector' ) ),
-            esc_html__( 'Setup', 'gumamela' )
+            esc_html__( 'Get Started', 'gumamela' )
         );
 
         return $links;
