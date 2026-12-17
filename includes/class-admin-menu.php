@@ -442,6 +442,7 @@ class GMML_Admin_Menu {
                 'missing_seo_title'       => $missing_counts['missing_title'],
                 'missing_meta_description' => $missing_counts['missing_description'],
                 'noindexed'               => $index_counts['noindexed'],
+                'unapproved_noindexed'    => $index_counts['unapproved_noindexed'],
                 'indexed'                 => $index_counts['indexed'],
             );
         }
@@ -658,12 +659,28 @@ class GMML_Admin_Menu {
 
         $post_type_sql = $wpdb->prepare( '%s', $post_type );
         $post_status_sql = $wpdb->prepare( '%s', 'publish' );
-        $query = "SELECT
+        $query = $wpdb->prepare(
+            "SELECT
                 SUM( CASE WHEN {$noindex_condition} THEN 1 ELSE 0 END ) AS noindexed,
-                SUM( CASE WHEN {$index_condition} THEN 1 ELSE 0 END ) AS indexed
+                SUM( CASE WHEN {$index_condition} THEN 1 ELSE 0 END ) AS indexed,
+                SUM(
+                    CASE WHEN {$noindex_condition}
+                        AND NOT EXISTS (
+                            SELECT 1
+                            FROM {$wpdb->postmeta} AS approval_meta
+                            WHERE approval_meta.post_id = items.ID
+                                AND approval_meta.meta_key = %s
+                                AND approval_meta.meta_value NOT IN (%s, %s)
+                        )
+                    THEN 1 ELSE 0 END
+                ) AS unapproved_noindexed
             FROM {$wpdb->posts} AS items
             WHERE items.post_type = {$post_type_sql}
-                AND items.post_status = {$post_status_sql}";
+                AND items.post_status = {$post_status_sql}",
+            'gmml_approved',
+            '',
+            '0'
+        );
         $wpdb->last_error = '';
         $counts = $wpdb->get_row( $query, ARRAY_A );
 
@@ -683,8 +700,9 @@ class GMML_Admin_Menu {
         }
 
         return array(
-            'noindexed' => (int) $counts['noindexed'],
-            'indexed'   => (int) $counts['indexed'],
+            'noindexed'            => (int) $counts['noindexed'],
+            'indexed'              => (int) $counts['indexed'],
+            'unapproved_noindexed' => (int) $counts['unapproved_noindexed'],
         );
     }
 
